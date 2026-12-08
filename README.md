@@ -46,6 +46,17 @@ pnpm build                # lib/index.js、lib/shared.js、lib/client.js
 PYTHONPATH=python/src .venv/bin/python -m pytest -q   # facade 测试
 ```
 
+### 测试运行前提（不满足时行为，见下）
+
+- **Python facade 测试**需要能 `import dsh_wewrite_facade` 的解释器：先激活 `.venv`（`pip install -e python` 会把 `dsh_wewrite_facade` 与 `wewrite==4.2.1` 等依赖装进 `.venv`），并按上面命令设置 `PYTHONPATH=python/src`。
+- **`python/tests/test_install_deps.py`** 中 `_update_profile_patch` 的用例需要一个能 `import yaml` 的解释器（该脚本把 YAML 处理下沉到 venv 子进程执行，因此测试也要模拟「目标 venv 带 PyYAML」）。它按三级顺序自动就绪，无需手工指定：
+  1. 当前 pytest 解释器本身就是带 PyYAML 的 venv python（即上面 `.venv/bin/python` 路径，推荐）；
+  2. 环境变量 `FACADE_PYTHON` 指向的 facade 解释器（CI/证据用例约定）；
+  3. 前两者都不满足时，用系统 `python3 -m venv` 建临时 venv 并 `pip install PyYAML`（需联网）。
+
+  三条都失败时，测试会给出**一条**明确中文指引（含「激活 venv / 设 `FACADE_PYTHON` / 联网」三种补法），而不是散落的大面积 failed。
+- **TS 证据用例**（`tests/host/bridge*.test.ts` 等）需要真实可用的 facade：设 `FACADE_PYTHON=<venv>/bin/python` 与 `PYTHONPATH=python/src`，缺任一项都会在 `requireFacade()` 显式报错，不会静默 skip。
+
 ## 微信推送（S4）
 
 - 双闸：`tools/pre-execute` 对 `wewrite_push_draft` 返回逐次 `ask`（第一闸），工具
